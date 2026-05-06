@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STMS — Smart Traffic Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+  :root {
+    --bg:#f0f2f5; --white:#fff; --card:#fff; --bd:#e2e8f0; --bd2:#f1f5f9;
+    --tx:#1a202c; --tx2:#4a5568; --tx3:#94a3b8;
+    --grn:#16a34a; --grn-bg:#dcfce7; --grn-glow:#16a34a40;
+    --red:#dc2626; --red-bg:#fee2e2; --red-glow:#dc262640;
+    --amb:#d97706; --amb-bg:#fef3c7;
+    --blu:#2563eb; --blu-bg:#dbeafe;
+    --pur:#7c3aed; --pur-bg:#ede9fe;
+    --grad:linear-gradient(135deg,#1e3a5f 0%,#0f766e 50%,#166534 100%);
+    --sh:0 4px 16px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.04);
+    --r:14px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;}
+
+  /* ═══ HEADER ═══ */
+  .hdr{background:var(--grad);padding:0 28px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 4px 20px rgba(0,0,0,.15);}
+  .hdr-l{display:flex;align-items:center;gap:12px;}
+  .logo{width:34px;height:34px;background:rgba(255,255,255,.15);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);border-radius:9px;display:grid;place-items:center;}
+  .logo svg{width:20px;height:20px;}
+  .brand-n{font-size:16px;font-weight:700;color:#fff;letter-spacing:-.3px;}
+  .brand-s{font-size:9px;color:rgba(255,255,255,.55);letter-spacing:1.5px;text-transform:uppercase;}
+  .hdr-r{display:flex;gap:8px;}
+  .hbadge{display:flex;align-items:center;gap:5px;padding:5px 12px;border-radius:50px;font-size:10px;font-weight:600;}
+  .hbadge.off{background:rgba(255,255,255,.1);color:rgba(255,255,255,.5);}
+  .hbadge.cam-on{background:rgba(22,163,74,.25);color:#86efac;}
+  .hbadge.hw-on{background:rgba(37,99,235,.25);color:#93c5fd;}
+  .ldot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .ldot.p{animation:lp 1.5s ease infinite;}
+  @keyframes lp{50%{opacity:.4;transform:scale(.8)}}
+
+  /* ═══ TOOLBAR ═══ */
+  .tb{background:var(--white);border-bottom:1px solid var(--bd);padding:10px 28px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+  .tbg{display:flex;align-items:center;gap:7px;}
+  .tbl{font-size:10px;font-weight:600;color:var(--tx3);text-transform:uppercase;letter-spacing:1px;white-space:nowrap;}
+  .tbi{background:var(--bg);border:1.5px solid var(--bd);border-radius:7px;padding:7px 12px;font-family:'Space Mono',monospace;font-size:12px;color:var(--tx);outline:none;transition:all .2s;}
+  .tbi:focus{border-color:var(--blu);box-shadow:0 0 0 3px rgba(37,99,235,.1);}
+  .tsep{width:1px;height:26px;background:var(--bd);margin:0 3px;}
+  .tbtn{font-family:'Outfit',sans-serif;font-weight:600;font-size:11px;border:none;border-radius:7px;padding:7px 16px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px;}
+  .tbtn svg{width:13px;height:13px;}
+  .tbtn-p{background:var(--blu);color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.3);}
+  .tbtn-p:hover{background:#1d4ed8;transform:translateY(-1px);}
+  .tbtn-d{background:var(--red-bg);color:var(--red);}
+  .tbtn-g{background:var(--grn-bg);color:var(--grn);}
+  .tbtn-o{background:var(--bg);color:var(--tx2);border:1.5px solid var(--bd);}
+  .tbtn-o:hover{border-color:var(--blu);color:var(--blu);}
+
+  /* ═══ TOAST ═══ */
+  .toast{position:fixed;top:74px;right:20px;z-index:999;padding:12px 20px;border-radius:10px;font-size:12px;font-weight:500;max-width:380px;transform:translateX(140%);transition:transform .35s cubic-bezier(.4,0,.2,1);box-shadow:0 12px 40px rgba(0,0,0,.08);display:flex;align-items:center;gap:8px;}
+  .toast.show{transform:translateX(0);}
+  .toast.ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;}
+  .toast.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;}
+
+  /* ═══ MAIN ═══ */
+  .main{display:grid;grid-template-columns:1fr 330px;min-height:calc(100vh - 112px);}
+
+  /* ── LEFT ── */
+  .content{padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);}
+  .card-h{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--bd2);}
+  .card-t{font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px;}
+  .card-t svg{width:15px;height:15px;color:var(--blu);}
+  .card-meta{font-family:'Space Mono',monospace;font-size:9px;color:var(--tx3);background:var(--bg);padding:3px 8px;border-radius:5px;}
+
+  /* Video */
+  .feed{aspect-ratio:16/9;background:#0f172a;display:grid;place-items:center;position:relative;}
+  .feed img{width:100%;height:100%;object-fit:contain;}
+  .feed-ph{text-align:center;color:#64748b;}
+  .feed-ph p{font-size:12px;margin-top:6px;}
+  .feed-tag{position:absolute;top:10px;left:10px;background:rgba(22,163,74,.9);color:#fff;font-family:'Space Mono',monospace;font-size:9px;font-weight:700;padding:3px 10px;border-radius:5px;display:flex;align-items:center;gap:5px;}
+  .rec{width:5px;height:5px;border-radius:50%;background:#fff;animation:lp 1s ease infinite;}
+
+  /* Table */
+  table{width:100%;border-collapse:collapse;}
+  thead th{text-align:left;padding:9px 16px;font-size:9px;font-weight:600;color:var(--tx3);text-transform:uppercase;letter-spacing:1px;background:#f8fafc;border-bottom:1px solid var(--bd);}
+  tbody td{padding:10px 16px;font-size:12px;border-bottom:1px solid var(--bd2);}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:#f8fafc;}
+  .ln{font-weight:600;}
+  .lp{color:var(--tx3);font-size:10px;margin-left:4px;}
+  .chip{display:inline-flex;align-items:center;gap:3px;font-family:'Space Mono',monospace;font-size:9px;font-weight:700;padding:3px 8px;border-radius:5px;}
+  .c-ns{background:var(--pur-bg);color:var(--pur);}
+  .c-ew{background:var(--amb-bg);color:var(--amb);}
+  .cdot{width:4px;height:4px;border-radius:50%;background:currentColor;}
+  .cnt{font-family:'Space Mono',monospace;font-weight:700;font-size:16px;color:var(--blu);}
+
+  /* Lane Signal Indicator */
+  .lane-sig{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;padding:4px 10px;border-radius:6px;font-family:'Space Mono',monospace;}
+  .lane-sig.sig-g{background:var(--grn-bg);color:var(--grn);}
+  .lane-sig.sig-r{background:var(--red-bg);color:var(--red);}
+  .lane-sig .sig-icon{width:8px;height:8px;border-radius:50%;background:currentColor;}
+
+  .s-ok{color:var(--grn);font-weight:500;font-size:11px;}
+  .s-emg{display:inline-flex;align-items:center;gap:3px;background:#fef2f2;color:var(--red);font-size:9px;font-weight:700;padding:3px 8px;border-radius:5px;font-family:'Space Mono',monospace;animation:ep .8s ease infinite;}
+  @keyframes ep{50%{background:#fee2e2;}}
+
+  /* ═══ SIDEBAR ═══ */
+  .sidebar{background:var(--white);border-left:1px solid var(--bd);padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;}
+  .sc{background:var(--bg);border:1px solid var(--bd);border-radius:11px;overflow:hidden;}
+  .sc-h{padding:10px 14px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;background:var(--white);}
+  .sc-h h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--tx2);display:flex;align-items:center;gap:5px;}
+  .sc-h h3 svg{width:13px;height:13px;}
+  .sc-b{padding:14px;}
+
+  /* Traffic Lights */
+  .tg{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .tu{text-align:center;padding:16px 8px 14px;border-radius:10px;border:2px solid var(--bd);background:var(--white);transition:all .4s cubic-bezier(.4,0,.2,1);}
+  .tu.ig{border-color:var(--grn);background:linear-gradient(180deg,#f0fdf4,#fff);box-shadow:0 4px 20px var(--grn-glow);}
+  .tu.ir{border-color:var(--red);background:linear-gradient(180deg,#fef2f2,#fff);box-shadow:0 4px 20px var(--red-glow);}
+  .tlab{font-size:9px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;}
+  .lh{width:48px;margin:0 auto 8px;background:#1e293b;border-radius:24px;padding:5px;display:flex;flex-direction:column;gap:3px;align-items:center;box-shadow:inset 0 2px 6px rgba(0,0,0,.3),0 2px 8px rgba(0,0,0,.15);}
+  .bulb{width:32px;height:32px;border-radius:50%;transition:all .4s;border:2px solid rgba(255,255,255,.05);}
+  .b-r{background:#450a0a;} .b-a{background:#451a03;} .b-g{background:#052e16;}
+  .b-r.lit{background:var(--red);box-shadow:0 0 20px var(--red),0 0 40px var(--red-glow);}
+  .b-g.lit{background:var(--grn);box-shadow:0 0 20px var(--grn),0 0 40px var(--grn-glow);}
+  .tst{font-family:'Space Mono',monospace;font-size:12px;font-weight:700;margin-top:2px;}
+  .tst.ig{color:var(--grn);} .tst.ir{color:var(--red);}
+  .tln{font-size:10px;color:var(--tx3);margin-top:1px;}
+
+  /* Cycle */
+  .cr{display:flex;align-items:center;justify-content:space-between;}
+  .cp{font-size:11px;color:var(--tx3);}
+  .cp strong{display:block;font-size:13px;color:var(--tx);margin-top:1px;}
+  .ct{font-family:'Space Mono',monospace;font-size:26px;font-weight:700;color:var(--amb);}
+  .pt{width:100%;height:5px;background:var(--bd);border-radius:3px;overflow:hidden;margin-top:8px;}
+  .pf{height:100%;background:linear-gradient(135deg,var(--blu),var(--pur));border-radius:3px;transition:width .5s linear;}
+  .di{display:flex;align-items:center;justify-content:space-between;padding:8px 0;}
+  .di+.di{border-top:1px solid var(--bd);}
+  .dn{font-size:11px;font-weight:600;}
+  .dd{font-family:'Space Mono',monospace;font-size:9px;color:var(--tx3);}
+  .dv{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;}
+
+  /* Override */
+  .os{display:flex;flex-direction:column;gap:5px;}
+  .ob{width:100%;padding:9px;font-family:'Outfit',sans-serif;font-weight:600;font-size:11px;border:1.5px solid var(--bd);border-radius:7px;cursor:pointer;background:var(--white);color:var(--tx2);transition:all .2s;text-transform:uppercase;letter-spacing:.5px;}
+  .ob:hover{border-color:var(--blu);color:var(--blu);}
+  .ob.oa{border-color:var(--grn);background:var(--grn-bg);color:var(--grn);}
+  .ob.on{border-color:var(--pur);background:var(--pur-bg);color:var(--pur);}
+  .ob.oe{border-color:var(--amb);background:var(--amb-bg);color:var(--amb);}
+
+  /* ESP32 */
+  .hl{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:11px;}
+  .hl .k{color:var(--tx3);} .hl .v{font-family:'Space Mono',monospace;font-weight:600;font-size:10px;}
+  .htx{margin-top:6px;padding:7px 10px;background:var(--white);border:1px solid var(--bd);border-radius:7px;display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:10px;}
+  .htx .k{color:var(--tx3);font-size:8px;text-transform:uppercase;} .htx .v{font-weight:700;color:var(--blu);}
+
+  /* Sensitivity */
+  .sens{margin-top:8px;}
+  .sens label{font-size:10px;font-weight:600;color:var(--tx3);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;}
+  .sens input[type=range]{width:100%;accent-color:var(--blu);}
+  .sens .sv{font-family:'Space Mono',monospace;font-size:11px;color:var(--tx);font-weight:600;}
+
+  /* Dual Emergency Alert */
+  .dual-alert{display:flex;align-items:center;gap:14px;padding:14px 18px;background:linear-gradient(135deg,#fef2f2,#fff1f2);border:2px solid #fca5a5;border-radius:12px;animation:dualPulse 1.5s ease infinite;}
+  @keyframes dualPulse{0%,100%{border-color:#fca5a5;box-shadow:0 0 0 0 rgba(220,38,38,.15);}50%{border-color:#ef4444;box-shadow:0 0 20px 4px rgba(220,38,38,.15);}}
+  .dual-icon{font-size:28px;flex-shrink:0;}
+  .dual-info{flex:1;}
+  .dual-title{font-size:12px;font-weight:700;color:#991b1b;text-transform:uppercase;letter-spacing:.5px;}
+  .dual-detail{font-size:11px;color:#b91c1c;margin-top:2px;}
+  .dual-seq{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+  .dual-step{display:flex;align-items:center;gap:4px;padding:6px 10px;border-radius:8px;border:1.5px solid var(--bd);background:var(--white);font-family:'Space Mono',monospace;font-size:10px;font-weight:700;}
+  .dual-step.active{border-color:var(--grn);background:var(--grn-bg);color:var(--grn);}
+  .dual-step.waiting{border-color:var(--amb);background:var(--amb-bg);color:var(--amb);}
+  .dual-step.done{border-color:var(--tx3);background:var(--bg);color:var(--tx3);text-decoration:line-through;}
+  .dual-num{width:16px;height:16px;border-radius:50%;background:var(--tx3);color:#fff;display:grid;place-items:center;font-size:9px;}
+  .dual-step.active .dual-num{background:var(--grn);}
+  .dual-step.waiting .dual-num{background:var(--amb);}
+  .dual-arrow{color:var(--tx3);font-weight:700;font-size:14px;}
+
+  @media(max-width:900px){
+    .main{grid-template-columns:1fr;}
+    .sidebar{border-left:none;border-top:1px solid var(--bd);}
+    .tsep{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-l">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/><rect x="8" y="1" width="8" height="22" rx="2" fill="none"/></svg></div>
+    <div><div class="brand-n">STMS Dashboard</div><div class="brand-s">Smart Traffic Management System</div></div>
+  </div>
+  <div class="hdr-r">
+    <div class="hbadge off" id="cB"><div class="ldot" id="cD"></div><span id="cT">OFFLINE</span></div>
+    <div class="hbadge off" id="hB"><div class="ldot" id="hD"></div><span id="hT">ESP32 OFF</span></div>
+  </div>
+</header>
+
+<div class="tb">
+  <div class="tbg">
+    <span class="tbl">Stream</span>
+    <input class="tbi" type="text" id="sUrl" placeholder="http://192.168.x.x:8080/video" style="width:260px;" />
+    <button class="tbtn tbtn-p" id="bCon" onclick="camOn()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>Connect</button>
+    <button class="tbtn tbtn-d" id="bDis" onclick="camOff()" style="display:none;">Disconnect</button>
+  </div>
+  <div class="tsep"></div>
+  <div class="tbg">
+    <span class="tbl">ESP32</span>
+    <input class="tbi" type="text" id="ePort" value="COM5" style="width:80px;" />
+    <button class="tbtn tbtn-g" id="bHOn" onclick="hwOn()">Link</button>
+    <button class="tbtn tbtn-d" id="bHOf" onclick="hwOff()" style="display:none;">Unlink</button>
+    <button class="tbtn tbtn-o" onclick="scan()">Scan</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="tI"></span><span id="tM"></span></div>
+
+<div class="main">
+  <div class="content">
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>Live Video Feed</div>
+        <div class="card-meta">Detects: Red/Orange = Emergency · Blue/Green = Vehicle</div>
+      </div>
+      <div class="feed">
+        <div class="feed-ph" id="vPh"><svg width="48" height="48" fill="none" stroke="#94a3b8" stroke-width="1.2" viewBox="0 0 24 24"><path d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9A2.25 2.25 0 0013.5 5.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"/></svg><p>Connect IP Webcam to start detection</p></div>
+        <img id="vF" style="display:none;" alt="" />
+        <div class="feed-tag" id="vT" style="display:none;"><div class="rec"></div>LIVE</div>
+      </div>
+    </div>
+
+    <!-- Dual Emergency Alert Banner -->
+    <div class="dual-alert" id="dualAlert" style="display:none;">
+      <div class="dual-icon">⚠</div>
+      <div class="dual-info">
+        <div class="dual-title">DUAL EMERGENCY — Sequential Clearing Active</div>
+        <div class="dual-detail" id="dualDetail">Resolving...</div>
+      </div>
+      <div class="dual-seq">
+        <div class="dual-step" id="dualS1"><span class="dual-num">1</span><span class="dual-grp" id="dualG1">—</span></div>
+        <div class="dual-arrow">→</div>
+        <div class="dual-step" id="dualS2"><span class="dual-num">2</span><span class="dual-grp" id="dualG2">—</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3z"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Lane Detection & Signal Status</div>
+      </div>
+      <table>
+        <thead><tr><th>Lane</th><th>Group</th><th>Signal</th><th>Vehicles</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><span class="ln">Lane 1</span><span class="lp">Top-Left</span></td><td><span class="chip c-ew"><span class="cdot"></span>E-W</span></td><td id="ls1"><span class="lane-sig sig-r"><span class="sig-icon"></span>RED</span></td><td><span class="cnt" id="c1">0</span></td><td id="s1"><span class="s-ok">Normal</span></td></tr>
+          <tr><td><span class="ln">Lane 2</span><span class="lp">Top-Right</span></td><td><span class="chip c-ns"><span class="cdot"></span>N-S</span></td><td id="ls2"><span class="lane-sig sig-r"><span class="sig-icon"></span>RED</span></td><td><span class="cnt" id="c2">0</span></td><td id="s2"><span class="s-ok">Normal</span></td></tr>
+          <tr><td><span class="ln">Lane 3</span><span class="lp">Bot-Left</span></td><td><span class="chip c-ew"><span class="cdot"></span>E-W</span></td><td id="ls3"><span class="lane-sig sig-r"><span class="sig-icon"></span>RED</span></td><td><span class="cnt" id="c3">0</span></td><td id="s3"><span class="s-ok">Normal</span></td></tr>
+          <tr><td><span class="ln">Lane 4</span><span class="lp">Bot-Right</span></td><td><span class="chip c-ns"><span class="cdot"></span>N-S</span></td><td id="ls4"><span class="lane-sig sig-r"><span class="sig-icon"></span>RED</span></td><td><span class="cnt" id="c4">0</span></td><td id="s4"><span class="s-ok">Normal</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+
+    <div class="sc">
+      <div class="sc-h"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="6" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="18" r="2"/><rect x="8" y="2" width="8" height="20" rx="2"/></svg>Signals</h3></div>
+      <div class="sc-b">
+        <div class="tg">
+          <div class="tu ir" id="nsU">
+            <div class="tlab">N-S</div>
+            <div class="lh"><div class="bulb b-r lit" id="nR"></div><div class="bulb b-a" id="nA"></div><div class="bulb b-g" id="nG"></div></div>
+            <div class="tst ir" id="nS">RED</div>
+            <div class="tln">L2 + L4</div>
+          </div>
+          <div class="tu ir" id="ewU">
+            <div class="tlab">E-W</div>
+            <div class="lh"><div class="bulb b-r lit" id="eR"></div><div class="bulb b-a" id="eA"></div><div class="bulb b-g" id="eG"></div></div>
+            <div class="tst ir" id="eS">RED</div>
+            <div class="tln">L1 + L3</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-h"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Cycle</h3></div>
+      <div class="sc-b">
+        <div class="cr"><div class="cp">Phase<strong id="pL">—</strong></div><div class="ct" id="tV">0s</div></div>
+        <div class="pt"><div class="pf" id="tB" style="width:0%"></div></div>
+        <div style="margin-top:12px;">
+          <div class="di"><div><div class="dn" style="color:var(--pur);">N-S</div><div class="dd" id="nT">10s</div></div><div class="dv" style="color:var(--pur);" id="nD">0</div></div>
+          <div class="di"><div><div class="dn" style="color:var(--amb);">E-W</div><div class="dd" id="eT">10s</div></div><div class="dv" style="color:var(--amb);" id="eD">0</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-h"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>Override</h3></div>
+      <div class="sc-b">
+        <div class="os">
+          <button class="ob oa" id="bA" onclick="ovr('auto')">⚡ Automatic</button>
+          <button class="ob" id="bN" onclick="ovr('manual_ns')">Force N-S GREEN</button>
+          <button class="ob" id="bE" onclick="ovr('manual_ew')">Force E-W GREEN</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-h"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3"/></svg>ESP32</h3><div class="ldot" id="hD2" style="color:var(--red);"></div></div>
+      <div class="sc-b">
+        <div class="hl"><span class="k">Status</span><span class="v" id="hSt">Disconnected</span></div>
+        <div class="hl"><span class="k">Port</span><span class="v" id="hPt">COM5</span></div>
+        <div class="htx"><span class="k">Last TX</span><span class="v" id="hCmd">—</span></div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-h"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Sensitivity</h3></div>
+      <div class="sc-b">
+        <div class="sens">
+          <label>Min Vehicle Size: <span class="sv" id="areaVal">2000</span>px²</label>
+          <input type="range" min="500" max="8000" value="2000" step="200" id="areaSlider" oninput="updateArea(this.value)" />
+          <div style="font-size:9px;color:var(--tx3);margin-top:4px;">↑ Increase if false detections &nbsp;|&nbsp; ↓ Decrease if vehicles not detected</div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<script>
+const socket=io();
+
+function toast(m,t='ok'){const e=document.getElementById('toast');document.getElementById('tI').textContent=t==='ok'?'✓':'✕';document.getElementById('tM').textContent=m;e.className='toast '+t+' show';setTimeout(()=>e.classList.remove('show'),4000);}
+
+async function camOn(){const u=document.getElementById('sUrl').value.trim();if(!u)return toast('Enter stream URL','err');const r=await fetch('/api/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u})});const d=await r.json();if(d.ok){document.getElementById('bCon').style.display='none';document.getElementById('bDis').style.display='';document.getElementById('cB').className='hbadge cam-on';document.getElementById('cD').classList.add('p');document.getElementById('cT').textContent='LIVE';document.getElementById('vPh').style.display='none';document.getElementById('vF').style.display='block';document.getElementById('vT').style.display='';toast('Stream connected');}else toast('Failed: '+(d.error||''),'err');}
+
+async function camOff(){await fetch('/api/disconnect',{method:'POST'});document.getElementById('bCon').style.display='';document.getElementById('bDis').style.display='none';document.getElementById('cB').className='hbadge off';document.getElementById('cD').classList.remove('p');document.getElementById('cT').textContent='OFFLINE';document.getElementById('vPh').style.display='';document.getElementById('vF').style.display='none';document.getElementById('vT').style.display='none';toast('Disconnected');}
+
+async function hwOn(){const p=document.getElementById('ePort').value.trim();if(!p)return toast('Enter port','err');toast('Connecting '+p+'...');const r=await fetch('/api/esp32/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({port:p})});const d=await r.json();if(d.ok){document.getElementById('bHOn').style.display='none';document.getElementById('bHOf').style.display='';toast('ESP32 linked');}else toast(d.message||'Failed','err');}
+
+async function hwOff(){await fetch('/api/esp32/disconnect',{method:'POST'});document.getElementById('bHOn').style.display='';document.getElementById('bHOf').style.display='none';toast('ESP32 unlinked');}
+
+async function scan(){const r=await fetch('/api/esp32/ports');const d=await r.json();if(!d.ports.length)return toast('No ports found','err');toast('Found: '+d.ports.map(p=>p.port).join(', '));const ep=d.ports.find(p=>/(cp210|ch340|usb|uart|silicon)/i.test(p.desc));if(ep)document.getElementById('ePort').value=ep.port;}
+
+async function ovr(m){await fetch('/api/override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:m})});}
+
+async function updateArea(v){document.getElementById('areaVal').textContent=v;await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({min_area:parseInt(v)})});}
+
+socket.on('update',d=>{
+  document.getElementById('vF').src='data:image/jpeg;base64,'+d.frame;
+  for(let i=1;i<=4;i++){
+    document.getElementById('c'+i).textContent=d.lane_counts['Lane '+i];
+    const sig=d.lane_signal['Lane '+i];
+    const isG=sig==='GREEN';
+    document.getElementById('ls'+i).innerHTML=`<span class="lane-sig ${isG?'sig-g':'sig-r'}"><span class="sig-icon"></span>${sig}</span>`;
+    document.getElementById('s'+i).innerHTML=d.lane_emergency['Lane '+i]?'<span class="s-emg">⚠ EMERGENCY</span>':'<span class="s-ok">Normal</span>';
+  }
+  uSig('ns',d.signal_ns);uSig('ew',d.signal_ew);
+  const ph=d.cycle_phase,tot=ph==='NS'?d.ns_green_time:d.ew_green_time;
+  document.getElementById('pL').textContent=ph==='NS'?'North-South':'East-West';
+  document.getElementById('tV').textContent=d.remaining+'s';
+  document.getElementById('tB').style.width=(tot>0?Math.max(0,(d.remaining/tot)*100):0)+'%';
+  document.getElementById('nD').textContent=d.lane_counts['Lane 2']+d.lane_counts['Lane 4'];
+  document.getElementById('eD').textContent=d.lane_counts['Lane 1']+d.lane_counts['Lane 3'];
+  document.getElementById('nT').textContent=d.ns_green_time+'s';
+  document.getElementById('eT').textContent=d.ew_green_time+'s';
+  ['bA','bN','bE'].forEach(id=>document.getElementById(id).className='ob');
+  if(d.mode==='auto')document.getElementById('bA').classList.add('oa');
+  else if(d.mode==='manual_ns')document.getElementById('bN').classList.add('on');
+  else if(d.mode==='manual_ew')document.getElementById('bE').classList.add('oe');
+  const hw=d.esp32_connected;
+  document.getElementById('hB').className='hbadge '+(hw?'hw-on':'off');
+  document.getElementById('hD').className='ldot'+(hw?' p':'');
+  document.getElementById('hT').textContent=hw?'ESP32 ON':'ESP32 OFF';
+  document.getElementById('hD2').style.color=hw?'var(--grn)':'var(--red)';
+  document.getElementById('hSt').textContent=hw?'Connected':'Disconnected';
+  document.getElementById('hPt').textContent=document.getElementById('ePort').value;
+  document.getElementById('hCmd').textContent=d.last_hw_command||'—';
+
+  // ── Dual Emergency Alert ──
+  const da=document.getElementById('dualAlert');
+  if(d.dual_emergency){
+    da.style.display='flex';
+    document.getElementById('dualDetail').textContent=d.dual_reason||'Resolving...';
+    const first=d.dual_phase==='NS_FIRST'?'N-S':'E-W';
+    const second=d.dual_phase==='NS_FIRST'?'E-W':'N-S';
+    const currentIsFirst=(d.dual_phase==='NS_FIRST'&&d.cycle_phase==='NS')||(d.dual_phase==='EW_FIRST'&&d.cycle_phase==='EW');
+    document.getElementById('dualG1').textContent=first;
+    document.getElementById('dualG2').textContent=second;
+    document.getElementById('dualS1').className='dual-step '+(currentIsFirst?'active':'done');
+    document.getElementById('dualS2').className='dual-step '+(currentIsFirst?'waiting':'active');
+  } else {
+    da.style.display='none';
+  }
+});
+
+function uSig(p,st){
+  const g=st==='GREEN';
+  document.getElementById(p+'U').className='tu '+(g?'ig':'ir');
+  document.getElementById(p[0]+'S').className='tst '+(g?'ig':'ir');
+  document.getElementById(p[0]+'S').textContent=st;
+  document.getElementById(p[0]+'R').className='bulb b-r'+(g?'':' lit');
+  document.getElementById(p[0]+'A').className='bulb b-a';
+  document.getElementById(p[0]+'G').className='bulb b-g'+(g?' lit':'');
+}
+</script>
+</body>
+</html>
